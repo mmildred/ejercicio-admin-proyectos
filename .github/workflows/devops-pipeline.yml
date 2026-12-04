@@ -81,30 +81,25 @@ jobs:
       - name: Checkout repositorio
         uses: actions/checkout@v4
 
-      - name: Ejecutar Semgrep SAST (Java, Security Audit, OWASP Top 10)
-        uses: returntocorp/semgrep-action@v1
-        continue-on-error: true
-        with:
-          config: >-
-            p/java
-            p/owasp-top-ten
-            p/secrets
-          generateSarif: "1"
+      - name: Ejecutar Semgrep SAST (Java, OWASP Top 10 y Secretos)
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/src" semgrep/semgrep:latest \
+            semgrep scan --config p/java --config p/owasp-top-ten --config p/secrets \
+            --exclude '**/target/**' --exclude 'evidencias_entrega/**' \
+            --json --output /src/semgrep-report.json /src || true
+          ls -lh semgrep-report.json || true
 
       - name: Ejecutar Trivy (Dependencias, Secretos e IaC Terraform/Docker)
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: 'fs'
-          scan-ref: '.'
-          scanners: 'vuln,secret,misconfig'
-          severity: 'HIGH,CRITICAL'
-          ignore-unfixed: true
-          format: 'table'
-          output: 'trivy-security-report.txt'
-          exit-code: '0'
-
-      - name: Mostrar reporte Trivy
-        run: cat trivy-security-report.txt
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/workspace" aquasec/trivy:latest \
+            fs /workspace \
+            --scanners vuln,secret,misconfig \
+            --severity HIGH,CRITICAL \
+            --skip-dirs /workspace/evidencias_entrega \
+            --format table \
+            --output /workspace/trivy-security-report.txt \
+            --exit-code 0
+          cat trivy-security-report.txt
 
       - name: Publicar reportes SAST y Seguridad
         if: always()
@@ -113,7 +108,7 @@ jobs:
           name: sast-security-reports
           path: |
             trivy-security-report.txt
-            semgrep.sarif
+            semgrep-report.json
           if-no-files-found: ignore
 
   iac-and-database-validation:
