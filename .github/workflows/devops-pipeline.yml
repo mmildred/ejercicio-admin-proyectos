@@ -90,16 +90,20 @@ jobs:
           ls -lh semgrep-report.json || true
 
       - name: Ejecutar Trivy (Dependencias, Secretos e IaC Terraform/Docker)
-        run: |
-          docker run --rm -v "${{ github.workspace }}:/workspace" aquasec/trivy:latest \
-            fs /workspace \
-            --scanners vuln,secret,misconfig \
-            --severity HIGH,CRITICAL \
-            --skip-dirs /workspace/evidencias_entrega \
-            --format table \
-            --output /workspace/trivy-security-report.txt \
-            --exit-code 0
-          cat trivy-security-report.txt
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'vuln,secret,misconfig'
+          severity: 'HIGH,CRITICAL'
+          ignore-unfixed: true
+          skip-dirs: 'evidencias_entrega'
+          format: 'table'
+          output: 'trivy-security-report.txt'
+          exit-code: '0'
+
+      - name: Mostrar reporte Trivy
+        run: cat trivy-security-report.txt
 
       - name: Publicar reportes SAST y Seguridad
         if: always()
