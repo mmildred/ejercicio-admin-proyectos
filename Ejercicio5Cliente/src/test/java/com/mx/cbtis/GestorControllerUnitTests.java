@@ -228,6 +228,12 @@ public class GestorControllerUnitTests {
         assertTrue(model.containsAttribute("comentarios"));
         assertTrue(model.containsAttribute("listaUsuarios"));
 
+        // Caso nulo en lista de usuarios para /proyecto
+        when(restTemplate.postForObject(eq("http://localhost:8081/buscarUsuarios"), any(), eq(Usuario[].class)))
+                .thenReturn(null);
+        String viewProyectoNull = controller.getProyecto(model);
+        assertEquals("proyecto", viewProyectoNull);
+
         String viewTarea = controller.getTarea(model);
         assertEquals("proyecto", viewTarea);
         assertTrue(model.containsAttribute("tareas"));

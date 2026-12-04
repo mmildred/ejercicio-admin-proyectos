@@ -38,7 +38,7 @@ public class GestorController {
 	private static RestTemplate createDefaultRestTemplate() {
 		SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
 		factory.setConnectTimeout(5000);
-		factory.setReadTimeout(10000);
+		factory.setReadTimeout(15000);
 		return new RestTemplate(factory);
 	}
 
@@ -59,41 +59,6 @@ public class GestorController {
 
 	public String getBackendUrl() {
 		return this.backendUrl;
-	}
-
-	public String getResolvedBackendUrl() {
-		if (backendUrl != null && !backendUrl.isBlank()) {
-			return backendUrl.trim().replaceAll("/+$", "");
-		}
-		return "http://localhost:8081";
-	}
-
-	public <T> ResponseEntity<T> postWithFallback(String path, Object requestPayload, Class<T> responseType) {
-		List<String> targetUrls = new ArrayList<>();
-		String base = getResolvedBackendUrl();
-		targetUrls.add(base + path);
-
-		String internalUrl = "http://backend.railway.internal:8080" + path;
-		String publicUrl = "https://backend-production-08218ac4.up.railway.app" + path;
-		if (!targetUrls.contains(internalUrl)) targetUrls.add(internalUrl);
-		if (!targetUrls.contains(publicUrl)) targetUrls.add(publicUrl);
-
-		Exception lastException = null;
-		for (String targetUrl : targetUrls) {
-			try {
-				System.out.println(">>> [postWithFallback] Conectando a: " + targetUrl);
-				ResponseEntity<T> response = template.postForEntity(targetUrl, requestPayload, responseType);
-				System.out.println(">>> [postWithFallback] Exito en: " + targetUrl + " [status " + response.getStatusCode() + "]");
-				return response;
-			} catch (Exception e) {
-				System.err.println(">>> [postWithFallback] Fallo en " + targetUrl + ": " + e.getMessage());
-				lastException = e;
-			}
-		}
-		if (lastException != null) {
-			lastException.printStackTrace();
-		}
-		throw new RuntimeException("No se pudo conectar al Backend tras probar: " + targetUrls, lastException);
 	}
 
 	@GetMapping("/")
@@ -175,7 +140,8 @@ public class GestorController {
 	@PostMapping("/verificarLogin")
 	public ResponseEntity<Usuario> verificarUsuario(@RequestBody Usuario paramUser) {
 		String urlservicebd = backendUrl + "/getUsuarioLogin";
-		return template.postForEntity(urlservicebd, paramUser, Usuario.class);
+		ResponseEntity<Usuario> response = template.postForEntity(urlservicebd, paramUser, Usuario.class);
+		return ResponseEntity.ok(response.getBody());
 	}
 
 	@PostMapping("/consultarUsuarios")
@@ -275,13 +241,15 @@ public class GestorController {
 	@PostMapping("/verificarTarea")
 	public ResponseEntity<Integer> verificarTarea(@RequestBody Tareas paramName) {
 		String urlservicebd = backendUrl + "/addTareas";
-		return template.postForEntity(urlservicebd, paramName, Integer.class);
+		ResponseEntity<Integer> response = template.postForEntity(urlservicebd, paramName, Integer.class);
+		return ResponseEntity.ok(response.getBody());
 	}
 
 	@PostMapping("/cambiosTareas")
 	public ResponseEntity<Integer> cambiosTareas(@RequestBody Tareas paramDatos) {
 		String urlservicebd = backendUrl + "/addTareas";
-		return template.postForEntity(urlservicebd, paramDatos, Integer.class);
+		ResponseEntity<Integer> response = template.postForEntity(urlservicebd, paramDatos, Integer.class);
+		return ResponseEntity.ok(response.getBody());
 	}
 
 	@PostMapping("/consultarTareas")

@@ -1,0 +1,1 @@
+﻿{"status":"UP","components":{"db":{"status":"UP","details":{"database":"MySQL","validationQuery":"SELECT 1","result":1}},"diskSpace":{"status":"UP","details":{"total":3147638644736,"free":1891993042944,"threshold":10485760,"exists":true}},"ping":{"status":"UP"}}}

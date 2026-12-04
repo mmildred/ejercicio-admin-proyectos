@@ -1,0 +1,173 @@
+name: Circuito DevOps CI/CD + SAST + IaC
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  backend-ci-quality:
+    name: 1. Backend Build, Tests (Surefire) y Cobertura (JaCoCo)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 21 (Eclipse Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Compilar, probar y generar reporte JaCoCo (Backend)
+        run: |
+          chmod +x mvnw
+          ./mvnw clean test -pl Ejercicio5MyAPIGestor -B
+
+      - name: Empaquetar artefacto JAR (Backend)
+        run: ./mvnw package -DskipTests -pl Ejercicio5MyAPIGestor -B
+
+      - name: Publicar reportes Surefire y JaCoCo (Backend)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-jacoco-reports
+          path: |
+            Ejercicio5MyAPIGestor/target/surefire-reports/
+            Ejercicio5MyAPIGestor/target/site/jacoco/
+
+  frontend-ci-quality:
+    name: 2. Frontend Build, Tests (Surefire) y Cobertura (JaCoCo)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 21 (Eclipse Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Compilar, probar y generar reporte JaCoCo (Frontend)
+        run: |
+          chmod +x mvnw
+          ./mvnw clean test -pl Ejercicio5Cliente -B
+
+      - name: Empaquetar artefacto JAR (Frontend)
+        run: ./mvnw package -DskipTests -pl Ejercicio5Cliente -B
+
+      - name: Publicar reportes Surefire y JaCoCo (Frontend)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-test-jacoco-reports
+          path: |
+            Ejercicio5Cliente/target/surefire-reports/
+            Ejercicio5Cliente/target/site/jacoco/
+
+  sast-security-scan:
+    name: 3. Escaneo SAST (Semgrep + Trivy Fs/IaC/Secrets)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Ejecutar Semgrep SAST (Java, Security Audit, OWASP Top 10)
+        uses: returntocorp/semgrep-action@v1
+        continue-on-error: true
+        with:
+          config: >-
+            p/java
+            p/owasp-top-ten
+            p/secrets
+          generateSarif: "1"
+
+      - name: Ejecutar Trivy (Dependencias, Secretos e IaC Terraform/Docker)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'vuln,secret,misconfig'
+          severity: 'HIGH,CRITICAL'
+          ignore-unfixed: true
+          format: 'table'
+          output: 'trivy-security-report.txt'
+          exit-code: '0'
+
+      - name: Mostrar reporte Trivy
+        run: cat trivy-security-report.txt
+
+      - name: Publicar reportes SAST y Seguridad
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sast-security-reports
+          path: |
+            trivy-security-report.txt
+            semgrep.sarif
+          if-no-files-found: ignore
+
+  iac-and-database-validation:
+    name: 4. Validacion IaC (Terraform), SQL y Docker Compose
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+
+      - name: Verificar formato Terraform (fmt -check)
+        run: terraform fmt -check -recursive infra/terraform
+
+      - name: Validar modulo Terraform Railway
+        working-directory: infra/terraform/railway
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+      - name: Validar modulo Terraform Observabilidad
+        working-directory: infra/terraform/observability
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+      - name: Validar script SQL y tablas requeridas
+        run: |
+          test -f dump-dbgestor-202406261453.sql
+          for tabla in usuario proyectos tareas comentarios asignaciones; do
+            grep -qi "CREATE TABLE.*$tabla" dump-dbgestor-202406261453.sql
+            echo "Tabla validada: $tabla"
+          done
+
+      - name: Validar sintaxis Docker Compose (App y Monitoreo)
+        env:
+          DB_PASSWORD: ci_validation_placeholder
+        run: |
+          docker compose -f docker-compose.yml config --services
+          docker compose -f docker-compose.monitoring.yml config --services
+
+  docker-build-verification:
+    name: 5. Construccion de Imagenes Docker (Java 21)
+    runs-on: ubuntu-latest
+    needs: [backend-ci-quality, frontend-ci-quality, iac-and-database-validation]
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Build imagen Docker Backend (Java 21 Alpine)
+        run: docker build -t gestor-backend:ci ./Ejercicio5MyAPIGestor
+
+      - name: Build imagen Docker Frontend (Java 21 Alpine)
+        run: docker build -t gestor-frontend:ci ./Ejercicio5Cliente

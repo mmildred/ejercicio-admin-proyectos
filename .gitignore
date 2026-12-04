@@ -9,9 +9,27 @@ dependency-reduced-pom.xml
 buildNumber.properties
 .mvn/timing.properties
 
-# Excluir binarios generados en módulos
+# Excluir binarios generados en modulos
 Ejercicio5Cliente/target/
 Ejercicio5MyAPIGestor/target/
+
+# Secretos y configuracion local (NUNCA subir al repositorio)
+.env
+.env.local
+*.tfvars
+!*.tfvars.example
+test_login.json
+
+# Terraform state y cache local
+**/.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+override.tf
+override.tf.json
+
+# Backups locales pesados
+Images_backup/
 
 # IDEs
 .idea/

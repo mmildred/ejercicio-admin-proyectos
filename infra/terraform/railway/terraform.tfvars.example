@@ -1,0 +1,13 @@
+# Plantilla de variables para Terraform Railway
+# Copiar a terraform.tfvars (ignorado por Git) o pasar via TF_VAR_*
+
+project_name       = "lavish-wonder"
+environment_name   = "production"
+github_repo        = "mmildred/ejercicio-admin-proyectos"
+github_branch      = "main"
+db_host            = "mysql.railway.internal"
+db_port            = "3306"
+db_name            = "railway"
+db_user            = "root"
+db_password        = "REPLACE_WITH_TF_VAR_DB_PASSWORD"
+backend_public_url = "https://backend-production-08218ac4.up.railway.app"

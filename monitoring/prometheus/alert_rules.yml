@@ -1,0 +1,67 @@
+groups:
+  - name: admin_proyectos_alerts
+    interval: 15s
+    rules:
+      - alert: ServiceDown
+        expr: up{job=~"gestor-.*"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          team: devops
+        annotations:
+          summary: "Microservicio caido: {{ $labels.job }}"
+          description: "El servicio {{ $labels.service }} ({{ $labels.instance }}) no responde al scrape de Prometheus desde hace mas de 30 segundos."
+
+      - alert: HighErrorRate5xx
+        expr: |
+          (
+            sum by (application) (rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            /
+            clamp_min(sum by (application) (rate(http_server_requests_seconds_count[5m])), 0.001)
+          ) > 0.05
+        for: 1m
+        labels:
+          severity: critical
+          team: devops
+        annotations:
+          summary: "Alta tasa de errores HTTP 5xx en {{ $labels.application }}"
+          description: "Mas del 5% de las peticiones en {{ $labels.application }} retornan errores 5xx durante el ultimo minuto."
+
+      - alert: HighLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, application) (rate(http_server_requests_seconds_bucket[5m]))
+          ) > 2.0
+        for: 2m
+        labels:
+          severity: warning
+          team: devops
+        annotations:
+          summary: "Latencia p95 elevada en {{ $labels.application }}"
+          description: "El percentil 95 de latencia HTTP en {{ $labels.application }} supera los 2.0 segundos."
+
+      - alert: HighJvmHeapMemoryUsage
+        expr: |
+          (
+            sum by (application) (jvm_memory_used_bytes{area="heap"})
+            /
+            clamp_min(sum by (application) (jvm_memory_max_bytes{area="heap"}), 1)
+          ) > 0.85
+        for: 2m
+        labels:
+          severity: warning
+          team: devops
+        annotations:
+          summary: "Uso alto de memoria JVM Heap en {{ $labels.application }}"
+          description: "El consumo de memoria Heap en {{ $labels.application }} supera el 85% de su limite asignado."
+
+      - alert: HighCpuUsage
+        expr: process_cpu_usage{job=~"gestor-.*"} > 0.80
+        for: 2m
+        labels:
+          severity: warning
+          team: devops
+        annotations:
+          summary: "Uso elevado de CPU en {{ $labels.application }}"
+          description: "El proceso JVM de {{ $labels.application }} supera el 80% de uso de CPU por mas de 2 minutos."

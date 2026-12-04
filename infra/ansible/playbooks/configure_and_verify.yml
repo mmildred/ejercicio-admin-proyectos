@@ -1,0 +1,88 @@
+---
+# =============================================================================
+# Playbook Ansible: Configuracion, Verificacion y Smoke Tests Post-Despliegue
+# Complementa a Terraform (Aprovisionamiento) con Gestion de Configuracion
+# e Idempotencia Operativa sobre el entorno Cloud Railway y Monitoreo.
+# =============================================================================
+- name: Configuracion y verificacion operativa del Circuito DevOps
+  hosts: control_node
+  gather_facts: true
+  vars:
+    backend_url: "{{ lookup('env', 'TARGET_BACKEND_URL') | default('https://backend-production-08218ac4.up.railway.app', true) }}"
+    frontend_url: "{{ lookup('env', 'TARGET_FRONTEND_URL') | default('https://frontend-production-a27fe9cf.up.railway.app', true) }}"
+    report_dir: "{{ playbook_dir }}/../../evidencias_entrega/unidad3/iac"
+
+  tasks:
+    - name: 1. Asegurar directorio de evidencias de IaC y configuracion
+      ansible.builtin.file:
+        path: "{{ report_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: 2. Verificar disponibilidad y salud del Backend Cloud (/actuator/health)
+      ansible.builtin.uri:
+        url: "{{ backend_url }}/actuator/health"
+        method: GET
+        status_code: 200
+        return_content: true
+        timeout: 20
+      register: backend_health
+
+    - name: 3. Verificar exposicion de metricas Prometheus en Backend (/actuator/prometheus)
+      ansible.builtin.uri:
+        url: "{{ backend_url }}/actuator/prometheus"
+        method: GET
+        status_code: 200
+        timeout: 20
+      register: backend_metrics
+
+    - name: 4. Verificar disponibilidad y salud del Frontend Cloud (/actuator/health)
+      ansible.builtin.uri:
+        url: "{{ frontend_url }}/actuator/health"
+        method: GET
+        status_code: 200
+        return_content: true
+        timeout: 20
+      register: frontend_health
+
+    - name: 5. Verificar exposicion de metricas Prometheus en Frontend (/actuator/prometheus)
+      ansible.builtin.uri:
+        url: "{{ frontend_url }}/actuator/prometheus"
+        method: GET
+        status_code: 200
+        timeout: 20
+      register: frontend_metrics
+
+    - name: 6. Verificar renderizado de interfaz de login (/login) y encabezado X-Correlation-Id
+      ansible.builtin.uri:
+        url: "{{ frontend_url }}/login"
+        method: GET
+        status_code: 200
+        timeout: 20
+      register: frontend_login_page
+
+    - name: 7. Verificar integracion Backend -> MySQL (/buscarUsuarios)
+      ansible.builtin.uri:
+        url: "{{ backend_url }}/buscarUsuarios"
+        method: POST
+        headers:
+          Content-Type: "application/json"
+        status_code: 200
+        timeout: 20
+      register: backend_db_check
+
+    - name: 8. Generar reporte de verificacion de configuracion
+      ansible.builtin.copy:
+        dest: "{{ report_dir }}/ansible_verification_report.json"
+        mode: "0644"
+        content: |
+          {
+            "timestamp": "{{ ansible_date_time.iso8601 }}",
+            "backend_health_status": {{ backend_health.status }},
+            "backend_metrics_status": {{ backend_metrics.status }},
+            "frontend_health_status": {{ frontend_health.status }},
+            "frontend_metrics_status": {{ frontend_metrics.status }},
+            "frontend_login_status": {{ frontend_login_page.status }},
+            "backend_db_integration_status": {{ backend_db_check.status }},
+            "correlation_id_header_present": {{ 'x_correlation_id' in frontend_login_page }}
+          }

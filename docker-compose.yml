@@ -1,21 +1,19 @@
-version: '3.8'
-
 services:
   # Servicio 1: Base de datos relacional MariaDB
   mariadb:
     image: mariadb:10.11
     container_name: gestor-mariadb
-    restart: always
+    restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: Rosa2610*
-      MYSQL_DATABASE: dbgestor
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD en su archivo .env}
+      MYSQL_DATABASE: ${DB_NAME:-dbgestor}
     ports:
       - "3307:3306"
     volumes:
       - db_data:/var/lib/mysql
       - ./dump-dbgestor-202406261453.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD", "mariadb-admin", "ping", "-h", "localhost", "-u", "root", "-pRosa2610*"]
+      test: ["CMD-SHELL", "mariadb-admin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -30,14 +28,13 @@ services:
     container_name: gestor-backend-api
     restart: on-failure
     environment:
+      PORT: 8081
       DB_HOST: mariadb
       DB_PORT: 3306
-      DB_NAME: dbgestor
-      DB_USER: root
-      DB_PASSWORD: Rosa2610*
-      SPRING_DATASOURCE_URL: jdbc:mariadb://mariadb:3306/dbgestor
-      SPRING_DATASOURCE_USERNAME: root
-      SPRING_DATASOURCE_PASSWORD: Rosa2610*
+      DB_NAME: ${DB_NAME:-dbgestor}
+      DB_USER: ${DB_USER:-root}
+      DB_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD en su archivo .env}
+      SPRING_DATASOURCE_URL: jdbc:mariadb://mariadb:3306/${DB_NAME:-dbgestor}?allowPublicKeyRetrieval=true
     ports:
       - "8081:8081"
     depends_on:
@@ -54,6 +51,7 @@ services:
     container_name: gestor-frontend-cliente
     restart: on-failure
     environment:
+      PORT: 8082
       GESTOR_API_URL: http://backend:8081
     ports:
       - "8082:8082"
