@@ -1,0 +1,39 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+  external_labels:
+    project: 'admin-proyectos'
+    environment: 'production-railway'
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['localhost:9093']
+
+rule_files:
+  - 'alert_rules.yml'
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'gestor-backend-railway'
+    metrics_path: '/actuator/prometheus'
+    scheme: 'https'
+    scrape_timeout: 9s
+    static_configs:
+      - targets: ['backend-production-08218ac4.up.railway.app']
+        labels:
+          service: 'backend'
+          platform: 'railway'
+
+  - job_name: 'gestor-frontend-railway'
+    metrics_path: '/actuator/prometheus'
+    scheme: 'https'
+    scrape_timeout: 9s
+    static_configs:
+      - targets: ['frontend-production-a27fe9cf.up.railway.app']
+        labels:
+          service: 'frontend'
+          platform: 'railway'

@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: 'Admin Proyectos DevOps'
+    orgId: 1
+    folder: 'DevOps Observabilidad'
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: C:/Users/marim/Desktop/admin-proyectos/monitoring/grafana/dashboards

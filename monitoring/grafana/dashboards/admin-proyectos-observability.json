@@ -127,11 +127,11 @@
       ]
     }
   ],
-  "refresh": "10s",
+  "refresh": "5s",
   "schemaVersion": 39,
   "tags": ["devops", "spring-boot", "railway", "prometheus"],
   "templating": { "list": [] },
-  "time": { "from": "now-30m", "to": "now" },
+  "time": { "from": "now-15m", "to": "now" },
   "timezone": "browser",
   "title": "Observabilidad DevOps - Gestor de Proyectos (Java 21 + Railway)",
   "uid": "admin-proyectos-devops",
